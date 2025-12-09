@@ -35,6 +35,11 @@ def get_tikTok(files_found, report_folder, seeker, wrap_text, timezone_offset):
             #There are sometimes more than one table that contacts are contained in. Need to union them all together
             contacts_tables = [row[0] for row in table_results]
 
+            if not contacts_tables:
+                logfunc('No contacts tables found, skipping this account')
+                db.close()
+                continue
+
             #create the contact subquery
             contacts_subqueries = []
             for table in contacts_tables:
@@ -94,54 +99,54 @@ def get_tikTok(files_found, report_folder, seeker, wrap_text, timezone_offset):
             tlactivity = 'TikTok Messages'
             timeline(report_folder, tlactivity, data_list, data_headers)
 
-    contacts_queries = []
-    for table in contacts_tables:
-        contacts_queries.append(f'''
-        select 
-            case 
-                when latestchattimestamp > 1 then datetime(latestchattimestamp, 'unixepoch')
-                else latestchattimestamp
-            end
-        latestchattimestamp,
-        nickname,
-        uid,
-        customID,
-        url1,
-        '{table}'
-        from {table}
-        ''')
+            contacts_queries = []
+            for table in contacts_tables:
+                contacts_queries.append(f'''
+                select 
+                    case 
+                        when latestchattimestamp > 1 then datetime(latestchattimestamp, 'unixepoch')
+                        else latestchattimestamp
+                    end
+                latestchattimestamp,
+                nickname,
+                uid,
+                customID,
+                url1,
+                '{table}'
+                from {table}
+                ''')
 
-    contacts_query = '''
-                UNION ALL
-                '''.join(contacts_queries)
+            contacts_query = '''
+                        UNION ALL
+                        '''.join(contacts_queries)
 
-    cursor.execute(contacts_query)
-    
-    all_rows1 = cursor.fetchall()
-    data_list1 = []
-    if len(all_rows) > 0:
-        description = 'Timestamp corresponds to latest chat if available'
-        for row in all_rows1:
+            cursor.execute(contacts_query)
             
-            data_list1.append((row[0], row[1], row[2], row[3], row[4], row[5]))
+            all_rows1 = cursor.fetchall()
+            data_list1 = []
+            if len(all_rows) > 0:
+                description = 'Timestamp corresponds to latest chat if available'
+                for row in all_rows1:
+                    
+                    data_list1.append((row[0], row[1], row[2], row[3], row[4], row[5]))
+                    
+                report = ArtifactHtmlReport('TikTok Contacts')
+                report.start_artifact_report(report_folder, 'TikTok Contacts', description)
+                report.add_script()
+                data_headers1 = ('Timestamp','Nickname','Unique ID','Custom ID','URL', 'Table')
+                report.write_artifact_data_table(data_headers1, data_list1, file_found)
+                report.end_artifact_report()
+                
+                tsvname = 'TikTok Contacts'
+                tsv(report_folder, data_headers1, data_list1, tsvname)
+                
+                tlactivity = 'TikTok Last Contact'
+                timeline(report_folder, tlactivity, data_list1, data_headers1)
+                
+            else:
+                logfunc('No TikTok Contacts available')
             
-        report = ArtifactHtmlReport('TikTok Contacts')
-        report.start_artifact_report(report_folder, 'TikTok Contacts', description)
-        report.add_script()
-        data_headers1 = ('Timestamp','Nickname','Unique ID','Custom ID','URL', 'Table')
-        report.write_artifact_data_table(data_headers1, data_list1, file_found)
-        report.end_artifact_report()
-        
-        tsvname = 'TikTok Contacts'
-        tsv(report_folder, data_headers1, data_list1, tsvname)
-        
-        tlactivity = 'TikTok Last Contact'
-        timeline(report_folder, tlactivity, data_list1, data_headers1)
-        
-    else:
-        logfunc('No TikTok Contacts available')
-    
-    db.close()
+            db.close()
 
 __artifacts__ = {
     "tikTok": (
